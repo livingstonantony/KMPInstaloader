@@ -71,7 +71,16 @@ fun InstaLoaderScreen(
 
             val file = (fileState as InstaUiState.Success<DownloadedFile>).post
 
-            val fileName = getCurrentDateTimeString()
+            val postShortcode = when (val postState = uiState) {
+                is InstaUiState.Success -> postState.post.shortcode
+                else -> null
+            }
+
+            val fileName = if (!postShortcode.isNullOrBlank()) {
+                "KMPI_${postShortcode}_${file.index}"
+            } else {
+                getCurrentDateTimeString()
+            }
 
             file.data?.let { bytes ->
 
@@ -97,16 +106,30 @@ fun InstaLoaderScreen(
 
     // 🔥 Handle multiple files save (SIDE EFFECT)
     LaunchedEffect(filesState) {
-        when(val state = filesState){
+        when (val state = filesState) {
             is InstaUiState.Success -> {
                 val files: List<DownloadedFile> = state.post
-                if (files.isNotEmpty()) {
-                    saveTypedFiles(files.map { it.data to (it.type is FileType.Video) })
+
+                val postShortcode = when (val postState = uiState) {
+                    is InstaUiState.Success -> postState.post.shortcode
+                    else -> null
+                }
+
+                if (files.isNotEmpty() && !postShortcode.isNullOrBlank()) {
+                    val filesWithIndex = files.map { file ->
+                        Triple(
+                            file.data,
+                            file.type is FileType.Video,
+                            file.index
+                        )
+                    }
+
+                    saveTypedFiles(filesWithIndex, postShortcode)
                 }
             }
+
             else -> {}
         }
-
     }
 
     // Apply safe drawing insets as content padding

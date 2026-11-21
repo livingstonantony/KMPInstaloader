@@ -29,6 +29,14 @@ private fun getPicturesDirectory(): File {
     return picturesDir
 }
 
+private fun removeExistingFiles(dir: File, fileName: String) {
+    dir.listFiles()?.forEach { file ->
+        if (file.isFile && (file.name == fileName || file.name.startsWith("${fileName}."))) {
+            runCatching { file.delete() }
+        }
+    }
+}
+
 /**
  * Saves image bytes into:
  * Pictures/InstaLoader
@@ -39,10 +47,13 @@ actual fun saveImageToFile(
     bytes: ByteArray,
     fileName: String
 ): String {
+    val dir = getPicturesDirectory()
+    removeExistingFiles(dir, fileName)
+
     val extension = bytes.detectImageExtension()
 
     val file = File(
-        getPicturesDirectory(),
+        dir,
         "$fileName.$extension"
     )
 
@@ -61,8 +72,11 @@ actual fun saveVideoToFile(
     bytes: ByteArray,
     fileName: String
 ): String {
+    val dir = getPicturesDirectory()
+    removeExistingFiles(dir, fileName)
+
     val file = File(
-        getPicturesDirectory(),
+        dir,
         "$fileName.mp4"
     )
 

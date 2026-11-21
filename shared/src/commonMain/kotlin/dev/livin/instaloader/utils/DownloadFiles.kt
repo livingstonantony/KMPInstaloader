@@ -43,23 +43,27 @@ fun saveImagesToFiles(files: List<ByteArray?>): List<String> {
     return savedPaths
 }
 
+
 fun saveTypedFiles(
-    files: List<Pair<ByteArray?, Boolean>>
+    files: List<Triple<ByteArray?, Boolean, Int>>,
+    shortcode: String
 ): List<String> {
     val savedPaths = mutableListOf<String>()
-    val baseName = getCurrentDateTimeString()
 
-    files.forEachIndexed { index, (bytes, isVideo) ->
+    files.forEach { (bytes, isVideo, index) ->
         if (bytes != null) {
-            val fileName = "${baseName}_${index + 1}"
+            val fileName = "KMPI_${shortcode}_${index}"
+
             val path = if (isVideo) {
                 saveVideoToFile(bytes, fileName)
             } else {
                 saveImageToFile(bytes, fileName)
             }
+
             savedPaths.add(path)
         }
     }
 
     return savedPaths
 }
+

@@ -43,9 +43,9 @@ sealed class FileType {
  */
 data class DownloadedFile(
     val data: ByteArray?,
-    val type: FileType
+    val type: FileType,
+    val index: Int = 1
 )
-
 class InstaViewModel : ViewModel() {
 
     private val repository = InstaScraper
@@ -124,7 +124,7 @@ class InstaViewModel : ViewModel() {
                 val result = items.mapIndexed { index, item ->
                     val file = files.getOrNull(index)
                     val type = if (item.isVideo) FileType.Video else FileType.Image
-                    DownloadedFile(file, type)
+                    DownloadedFile(file, type, index + 1)
                 }
 
                 _getFilesByUrl.value = InstaUiState.Success(result)

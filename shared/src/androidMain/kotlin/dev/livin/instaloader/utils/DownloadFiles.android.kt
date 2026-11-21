@@ -13,18 +13,43 @@ import android.net.Uri
 
 lateinit var appContext: Context
 
+private fun deleteExistingMediaStoreFile(
+    resolver: android.content.ContentResolver,
+    collectionUri: Uri,
+    fileName: String
+) {
+    runCatching {
+        val projection = arrayOf(MediaStore.MediaColumns._ID)
+        val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
+        val selectionArgs = arrayOf("$fileName.%", "%Pictures/InstaLoader%")
+        resolver.query(collectionUri, projection, selection, selectionArgs, null)?.use { cursor ->
+            val idIndex = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(idIndex)
+                val existingUri = android.content.ContentUris.withAppendedId(collectionUri, id)
+                resolver.delete(existingUri, null, null)
+            }
+        }
+    }
+}
+
 actual fun saveImageToFile(
     bytes: ByteArray,
     fileName: String
 ): String {
 
     val resolver = appContext.contentResolver
+    val extension = bytes.detectImageExtension()
+    val displayName = "$fileName.$extension"
+
+    deleteExistingMediaStoreFile(
+        resolver,
+        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+        fileName
+    )
 
     val contentValues = ContentValues().apply {
-        val extension = bytes.detectImageExtension()
-
-        put(MediaStore.MediaColumns.DISPLAY_NAME, "$fileName.$extension")
-
+        put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
         put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
         put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/InstaLoader")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -67,9 +92,16 @@ actual fun saveVideoToFile(
 ): String {
 
     val resolver = appContext.contentResolver
+    val displayName = "$fileName.mp4"
+
+    deleteExistingMediaStoreFile(
+        resolver,
+        MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+        fileName
+    )
 
     val contentValues = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, "$fileName.mp4")
+        put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
         put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
         put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/InstaLoader")
 
