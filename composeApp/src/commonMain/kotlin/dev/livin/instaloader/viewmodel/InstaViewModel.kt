@@ -5,165 +5,572 @@ import androidx.lifecycle.viewModelScope
 import dev.livin.instaloader.model.InstaMediaItem
 import dev.livin.instaloader.model.InstaPost
 import dev.livin.instaloader.repository.InstaScraper
+import dev.livin.instaloader.datastore.WatermarkPreferences
+import dev.livin.instaloader.utils.applyWatermarkToImage
+import dev.livin.instaloader.utils.applyWatermarkToVideo
+import dev.livin.instaloader.utils.getCurrentDateTimeString
+import dev.livin.instaloader.utils.saveImageToFile
+import dev.livin.instaloader.utils.saveTypedFiles
+import dev.livin.instaloader.utils.saveVideoToFile
 import dev.livin.instaloader.utils.isValidInstagramUrl
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-
-sealed class InstaUiState<out T> {
-
-    object Idle : InstaUiState<Nothing>()
-
-    object Loading : InstaUiState<Nothing>()
-
-    data class Success<T>(val post: T) : InstaUiState<T>()
-
-    data class Error(val message: String) : InstaUiState<Nothing>()
+enum class FileType {
+    Image, Video
 }
 
-sealed class FileType {
-    object Image : FileType()
-    object Video : FileType()
-}
-
-
-
-/**
- * Represents a downloaded file.
- *
- * ByteArray uses reference equality by default, which means two arrays with
- * identical content are considered different if they are different instances.
- *
- * We override equals() and hashCode() to perform content-based comparison
- * using ByteArray.contentEquals() and ByteArray.contentHashCode(), ensuring
- * DownloadedFile instances are compared based on their actual file data and
- * type rather than array references.
- */
-data class DownloadedFile(
-    val data: ByteArray?,
-    val type: FileType,
-    val index: Int = 1
+data class InstaUiState(
+    val post: InstaPost? = null,
+    val isFetchingPost: Boolean = false,
+    val isDownloadingFile: Boolean = false,
+    val isDownloadingFiles: Boolean = false,
+    val postError: String? = null,
+    val lastSavedPath: String? = null
 )
-class InstaViewModel : ViewModel() {
 
-    private val repository = InstaScraper
+sealed interface InstaIntent {
 
-    private val _uiState = MutableStateFlow<InstaUiState<InstaPost>>(InstaUiState.Idle)
-    val uiState: StateFlow<InstaUiState<InstaPost>> = _uiState.asStateFlow()
+    data class FetchPost(
+        val url: String
+    ) : InstaIntent
 
+    data class DownloadFile(
+        val url: String, val type: FileType
+    ) : InstaIntent
 
+    data class DownloadMediaItems(
+        val items: List<InstaMediaItem>
+    ) : InstaIntent
 
-    private val _getFileByUrl =
-        MutableStateFlow<InstaUiState<DownloadedFile>>(InstaUiState.Idle)
+    data class DownloadFiles(
+        val urls: List<String>
+    ) : InstaIntent
 
-    val getFileByUrl: StateFlow<InstaUiState<DownloadedFile>> =
-        _getFileByUrl.asStateFlow()
+    data object Reset : InstaIntent
+}
 
-    private val _getFilesByUrl =
-        MutableStateFlow<InstaUiState<List<DownloadedFile>>>(InstaUiState.Idle)
+sealed interface InstaEffect {
 
-    val getFilesByUrl: StateFlow<InstaUiState<List<DownloadedFile>>> =
-        _getFilesByUrl.asStateFlow()
+    data class ShowMessage(
+        val message: String
+    ) : InstaEffect
+}
 
+class InstaViewModel(
+    private val repository: InstaScraper = InstaScraper,
+    private val watermarkPreferences: WatermarkPreferences = WatermarkPreferences()
+) : ViewModel() {
 
-    fun fetchPost(shortcode: String) {
-        if (shortcode.isBlank()) {
-            _uiState.value = InstaUiState.Error("Shortcode cannot be empty")
-            return
-        }
+    // State
+    private val _uiState = MutableStateFlow(
+        InstaUiState()
+    )
 
-        //validating if its Instagram URL or not
-        if (!isValidInstagramUrl(shortcode)){
-            _uiState.value = InstaUiState.Error("Please use a valid Instagram URL")
-            return
-        }
+    val uiState: StateFlow<InstaUiState> = _uiState.asStateFlow()
 
-        viewModelScope.launch {
-            _uiState.value = InstaUiState.Loading
-            _getFileByUrl.value = InstaUiState.Idle
-            _getFilesByUrl.value = InstaUiState.Idle
+    // One-shot effects
 
-            try {
-                val post = repository.fetchPostData(shortcode.trim())
-                println("Video URL: ${post.video}")
-                _uiState.value = InstaUiState.Success(post)
-            } catch (e: Exception) {
-                println("Error fetching post: ${e.message}")
-                _uiState.value = InstaUiState.Error("Error fetching post: Please make sure it is public and the URL is valid.")
-            }
+    private val effectChannel = Channel<InstaEffect>(Channel.BUFFERED)
+
+    val effects = effectChannel.receiveAsFlow()
+
+    // Intent entry point
+
+    fun onIntent(intent: InstaIntent) {
+
+        println("Intent: $intent")
+        when (intent) {
+
+            is InstaIntent.FetchPost -> fetchPost(intent.url)
+
+            is InstaIntent.DownloadFile -> downloadFile(intent.url, intent.type)
+
+            is InstaIntent.DownloadMediaItems -> downloadMediaItems(intent.items)
+
+            is InstaIntent.DownloadFiles -> downloadFiles(intent.urls)
+
+            InstaIntent.Reset -> reduce { InstaUiState() }
         }
     }
 
 
-    fun getFileByUrl(url: String, type: FileType) {
+    // Reducer
+
+    private fun reduce(
+        reducer: (InstaUiState) -> InstaUiState
+    ) {
+        _uiState.update(reducer)
+    }
+
+
+    // Fetch post
+
+    private fun fetchPost(url: String) {
+
+        val input = url.trim()
+
+        when {
+
+            input.isBlank() -> {
+                reduce {
+                    it.copy(postError = "URL cannot be empty")
+                }
+                return
+            }
+
+            !isValidInstagramUrl(input) -> {
+                reduce {
+                    it.copy(
+                        postError = "Please use a valid Instagram URL"
+                    )
+                }
+                return
+            }
+        }
+
+
         viewModelScope.launch {
-            _getFileByUrl.value = InstaUiState.Loading
-            try {
-                val file = repository.downloadFile(url)
-                _getFileByUrl.value = InstaUiState.Success(
-                    DownloadedFile(file, type)
+
+            reduce {
+                it.copy(
+                    isFetchingPost = true,
+                    postError = null,
+                    post = null,
+                    isDownloadingFile = false,
+                    isDownloadingFiles = false,
+                    lastSavedPath = null
                 )
-            } catch (e: Exception) {
-                println("Error fetching file: ${e.message}")
             }
 
-        }
-    }
-
-
-
-    fun getMediaFiles(items: List<InstaMediaItem>) {
-        viewModelScope.launch {
-            _getFilesByUrl.value = InstaUiState.Loading
             try {
-                val urls = items.map { it.url }
-                val files = repository.downloadFiles(urls)
 
-                val result = items.mapIndexed { index, item ->
-                    val file = files.getOrNull(index)
-                    val type = if (item.isVideo) FileType.Video else FileType.Image
-                    DownloadedFile(file, type, index + 1)
+                val post = repository.fetchPostData(input)
+
+                reduce {
+                    it.copy(
+                        post = post, isFetchingPost = false
+                    )
                 }
 
-                _getFilesByUrl.value = InstaUiState.Success(result)
+            } catch (e: CancellationException) {
+                throw e
 
             } catch (e: Exception) {
-                _getFilesByUrl.value =
-                    InstaUiState.Error(e.message ?: "Error fetching files")
+
+                reduce {
+                    it.copy(
+                        isFetchingPost = false,
+                        postError = "Unable to fetch post. " + "Please make sure it is public " + "and the URL is valid."
+                    )
+                }
             }
         }
     }
 
-    fun getFilesByUrl(urls: List<String>) {
+
+    // Download single file, process watermark and save
+
+    private fun downloadFile(
+        url: String, type: FileType
+    ) {
+
+        if (url.isBlank()) {
+            sendEffect("File URL cannot be empty")
+            return
+        }
+
         viewModelScope.launch {
-            _getFilesByUrl.value = InstaUiState.Loading
+            reduce {
+                it.copy(
+                    isDownloadingFile = true
+                )
+            }
+
             try {
-                val files = repository.downloadFiles(urls)
+                val rawBytes = repository.downloadFile(url)
+                if (rawBytes.isEmpty()) {
+                    throw IllegalStateException(
+                        "Received empty file data"
+                    )
+                }
 
-                val result = urls.mapIndexed { index, url ->
-                    val file = files.getOrNull(index)
+                val post = _uiState.value.post
 
-                    val type = when {
-                        url.contains(".mp4", ignoreCase = true) ||
-                                url.contains("/o1/v/t16/", ignoreCase = true) ||
-                                url.contains("/v/t50/", ignoreCase = true) ||
-                                url.contains("video", ignoreCase = true) -> FileType.Video
-                        else -> FileType.Image
+                val shortcode = post?.shortcode
+
+                val author = post?.author?.ifBlank { shortcode.orEmpty() }.orEmpty()
+
+
+                // Apply watermark when enabled
+
+                val processedBytes =
+                    if (watermarkPreferences.isWatermarkEnabled() && author.isNotBlank()) {
+
+                        when (type) {
+
+                            FileType.Image -> applyWatermarkToImage(
+                                rawBytes, author
+                            )
+
+                            FileType.Video -> applyWatermarkToVideo(
+                                rawBytes, author
+                            )
+                        }
+
+                    } else {
+                        rawBytes
                     }
 
-                    DownloadedFile(file, type)
+
+                // File name
+
+                val fileName = shortcode?.takeIf { it.isNotBlank() }?.let { "KMPI_${it}_1" }
+                    ?: getCurrentDateTimeString()
+
+
+                // Save file
+
+                val savedPath = when (type) {
+
+                    FileType.Image -> saveImageToFile(
+                        processedBytes, fileName
+                    )
+
+                    FileType.Video -> saveVideoToFile(
+                        processedBytes, fileName
+                    )
                 }
 
-                _getFilesByUrl.value = InstaUiState.Success(result)
+                reduce {
+                    it.copy(
+                        lastSavedPath = savedPath
+                    )
+                }
+
+                val typeLabel = if (type == FileType.Image) "Image" else "Video"
+
+                sendEffect("$typeLabel saved to: $savedPath")
+
+            } catch (e: CancellationException) {
+                throw e
 
             } catch (e: Exception) {
-                _getFilesByUrl.value =
-                    InstaUiState.Error(e.message ?: "Error fetching files")
+
+                sendEffect(
+                    e.message ?: "Failed to download file"
+                )
+
+            } finally {
+
+                reduce {
+                    it.copy(
+                        isDownloadingFile = false
+                    )
+                }
             }
         }
     }
 
 
+    // Download carousel media
+
+    private fun downloadMediaItems(
+        items: List<InstaMediaItem>
+    ) {
+
+        if (items.isEmpty()) {
+            sendEffect("No media items available")
+            return
+        }
+
+        viewModelScope.launch {
+
+            reduce {
+                it.copy(
+                    isDownloadingFiles = true
+                )
+            }
+
+            try {
+
+                val urls = items.map { it.url }
+
+                val files = repository.downloadFiles(urls)
+
+                val post = _uiState.value.post ?: throw IllegalStateException(
+                    "Post details are not available"
+                )
+
+                val shortcode = post.shortcode
+
+                val author = post.author.ifBlank { shortcode }
+
+
+                val watermarkEnabled =
+                    watermarkPreferences.isWatermarkEnabled() && author.isNotBlank()
+
+
+                // Match downloaded bytes with media types
+
+                val filesWithIndex = items.mapIndexedNotNull { index, item ->
+
+                    val rawBytes = files.getOrNull(index)
+
+                    if (rawBytes == null || rawBytes.isEmpty()) {
+                        return@mapIndexedNotNull null
+                    }
+
+
+                    val processedBytes = if (watermarkEnabled) {
+
+                        if (item.isVideo) {
+
+                            applyWatermarkToVideo(
+                                rawBytes, author
+                            )
+
+                        } else {
+
+                            applyWatermarkToImage(
+                                rawBytes, author
+                            )
+                        }
+
+                    } else {
+                        rawBytes
+                    }
+
+
+                    Triple(
+                        processedBytes, item.isVideo, index + 1
+                    )
+                }
+
+
+                if (filesWithIndex.isEmpty()) {
+                    throw IllegalStateException(
+                        "No valid media files downloaded"
+                    )
+                }
+
+
+                val savedPaths = saveTypedFiles(
+                    filesWithIndex, shortcode
+                )
+
+                val displayLocation = if (savedPaths.size == 1) {
+                    savedPaths.first()
+                } else if (savedPaths.isNotEmpty()) {
+                    val firstPath = savedPaths.first()
+                    val parentDir = if (firstPath.contains('/')) firstPath.substringBeforeLast('/') else ""
+                    if (parentDir.isNotBlank()) parentDir else savedPaths.joinToString("\n")
+                } else {
+                    null
+                }
+
+                reduce {
+                    it.copy(
+                        lastSavedPath = displayLocation
+                    )
+                }
+
+                sendEffect(
+                    if (savedPaths.size == 1) {
+                        "File saved to: ${savedPaths.first()}"
+                    } else if (displayLocation != null) {
+                        "Saved ${savedPaths.size} files to: $displayLocation"
+                    } else {
+                        "Saved ${filesWithIndex.size} files successfully"
+                    }
+                )
+
+            } catch (e: CancellationException) {
+                throw e
+
+            } catch (e: Exception) {
+
+                sendEffect(
+                    e.message ?: "Failed to download media files"
+                )
+
+            } finally {
+
+                reduce {
+                    it.copy(
+                        isDownloadingFiles = false
+                    )
+                }
+            }
+        }
+    }
+
+
+    // Download a list of URLs without media item metadata
+
+    private fun downloadFiles(
+        urls: List<String>
+    ) {
+
+        if (urls.isEmpty()) {
+            sendEffect("No URLs provided")
+            return
+        }
+
+        viewModelScope.launch {
+
+            reduce {
+                it.copy(
+                    isDownloadingFiles = true
+                )
+            }
+
+            try {
+
+                val files = repository.downloadFiles(urls)
+
+                val post = _uiState.value.post ?: throw IllegalStateException(
+                    "Post details are not available"
+                )
+
+                val shortcode = post.shortcode
+
+                val author = post.author.ifBlank { shortcode }
+
+
+                val watermarkEnabled =
+                    watermarkPreferences.isWatermarkEnabled() && author.isNotBlank()
+
+
+                val filesWithIndex = urls.mapIndexedNotNull { index, url ->
+
+                    val rawBytes = files.getOrNull(index)
+
+                    if (rawBytes == null || rawBytes.isEmpty()) {
+                        return@mapIndexedNotNull null
+                    }
+
+                    val type = detectFileType(url)
+
+
+                    val processedBytes = if (watermarkEnabled) {
+
+                        when (type) {
+
+                            FileType.Video -> applyWatermarkToVideo(
+                                rawBytes, author
+                            )
+
+                            FileType.Image -> applyWatermarkToImage(
+                                rawBytes, author
+                            )
+                        }
+
+                    } else {
+                        rawBytes
+                    }
+
+
+                    Triple(
+                        processedBytes, type == FileType.Video, index + 1
+                    )
+                }
+
+
+                if (filesWithIndex.isEmpty()) {
+                    throw IllegalStateException(
+                        "No valid media files downloaded"
+                    )
+                }
+
+
+                val savedPaths = saveTypedFiles(
+                    filesWithIndex, shortcode
+                )
+
+                val displayLocation = if (savedPaths.size == 1) {
+                    savedPaths.first()
+                } else if (savedPaths.isNotEmpty()) {
+                    val firstPath = savedPaths.first()
+                    val parentDir = if (firstPath.contains('/')) firstPath.substringBeforeLast('/') else ""
+                    if (parentDir.isNotBlank()) parentDir else savedPaths.joinToString("\n")
+                } else {
+                    null
+                }
+
+                reduce {
+                    it.copy(
+                        lastSavedPath = displayLocation
+                    )
+                }
+
+                sendEffect(
+                    if (savedPaths.size == 1) {
+                        "File saved to: ${savedPaths.first()}"
+                    } else if (displayLocation != null) {
+                        "Saved ${savedPaths.size} files to: $displayLocation"
+                    } else {
+                        "Saved ${filesWithIndex.size} files successfully"
+                    }
+                )
+
+            } catch (e: CancellationException) {
+                throw e
+
+            } catch (e: Exception) {
+
+                sendEffect(
+                    e.message ?: "Failed to download files"
+                )
+
+            } finally {
+
+                reduce {
+                    it.copy(
+                        isDownloadingFiles = false
+                    )
+                }
+            }
+        }
+    }
+
+
+    // Detect file type for URLs without media metadata
+
+    private fun detectFileType(
+        url: String
+    ): FileType {
+
+        return when {
+
+            url.contains(".mp4", ignoreCase = true) || url.contains(
+                "/o1/v/t16/",
+                ignoreCase = true
+            ) || url.contains("/v/t50/", ignoreCase = true) || url.contains(
+                "video",
+                ignoreCase = true
+            ) -> FileType.Video
+
+            else -> FileType.Image
+        }
+    }
+
+
+    // Emit one-shot UI effect
+
+    private fun sendEffect(
+        message: String
+    ) {
+        viewModelScope.launch {
+            effectChannel.send(
+                InstaEffect.ShowMessage(message)
+            )
+        }
+    }
 }

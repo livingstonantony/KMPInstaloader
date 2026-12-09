@@ -32,50 +32,50 @@ enum class Screen(val title: String) {
     Home("Home"), Settings("Settings");
 
 }
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    @Preview
-    fun App(postUrl: String? = "") {
-        var currentScreen by remember { mutableStateOf(Screen.Home) }
 
-        InstaLoaderTheme {
-            Scaffold(
+@Composable
+@Preview
+fun App(postUrl: String?=null) {
+    var currentScreen by remember { mutableStateOf(Screen.Home) }
 
-                bottomBar = {
-                    NavigationBar {
+    InstaLoaderTheme {
+        Scaffold(
 
-                        NavigationBarItem(
-                            selected = currentScreen == Screen.Home,
-                            onClick = { currentScreen = Screen.Home },
-                            icon = { Icon(Icons.Outlined.Home, contentDescription = "Home") },
-                        )
-                        NavigationBarItem(
-                            selected = currentScreen == Screen.Settings,
-                            onClick = { currentScreen = Screen.Settings },
-                            icon = {
-                                Icon(
-                                    Icons.Outlined.Settings,
-                                    contentDescription = "Settings"
-                                )
-                            },
+            bottomBar = {
+                NavigationBar {
 
+                    NavigationBarItem(
+                        selected = currentScreen == Screen.Home,
+                        onClick = { currentScreen = Screen.Home },
+                        icon = { Icon(Icons.Outlined.Home, contentDescription = "Home") },
+                    )
+                    NavigationBarItem(
+                        selected = currentScreen == Screen.Settings,
+                        onClick = { currentScreen = Screen.Settings },
+                        icon = {
+                            Icon(
+                                Icons.Outlined.Settings,
+                                contentDescription = "Settings"
                             )
-                    }
+                        },
+
+                        )
                 }
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                ) {
-                    when (currentScreen) {
-                        Screen.Home -> InstaLoaderScreen(postUrl)
-                        Screen.Settings -> SettingsScreen()
-                    }
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                when (currentScreen) {
+                    Screen.Home -> InstaLoaderScreen(postUrl)
+                    Screen.Settings -> SettingsScreen()
                 }
             }
         }
+    }
 
 }
 

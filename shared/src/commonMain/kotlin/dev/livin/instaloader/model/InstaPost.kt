@@ -16,5 +16,6 @@ data class InstaPost(
     val caption: String,
     val images: List<String>,
     val video: String? = null,
-    val mediaItems: List<InstaMediaItem> = emptyList()
+    val mediaItems: List<InstaMediaItem> = emptyList(),
+    val author: String = ""
 )

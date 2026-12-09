@@ -13,15 +13,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.BrandingWatermark
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,11 +45,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.livin.instaloader.BuildConfig
-
+import dev.livin.instaloader.datastore.WatermarkPreferences
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen() {
+    val watermarkPreferences = remember { WatermarkPreferences() }
+    var isWatermarkEnabled by remember { mutableStateOf(watermarkPreferences.isWatermarkEnabled()) }
+
     val themeSettings = LocalThemeSettings.current
     val uriHandler = LocalUriHandler.current
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -136,6 +142,51 @@ fun SettingsScreen() {
                                         onCheckedChange = { themeSettings.isDynamicColorEnabled = it }
                                     )
                                 }*/
+            }
+        }
+
+        // Downloads & Media Section
+        Text(
+            text = "Media Settings",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        val newState = !isWatermarkEnabled
+                        isWatermarkEnabled = newState
+                        watermarkPreferences.setWatermarkEnabled(newState)
+                    }
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.BrandingWatermark, contentDescription = "Watermark Icon")
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text("Watermark", fontWeight = FontWeight.Medium)
+                }
+                Checkbox(
+                    checked = isWatermarkEnabled,
+                    onCheckedChange = { checked ->
+                        isWatermarkEnabled = checked
+                        watermarkPreferences.setWatermarkEnabled(checked)
+                    }
+                )
             }
         }
 
@@ -275,6 +326,22 @@ fun SettingsScreen() {
                             "Open mail app to: Livingston Antony",
                             style = MaterialTheme.typography.bodySmall
                         )
+                    }
+                }
+
+                // GitHub
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { uriHandler.openUri(BuildConfig.PRIVACY_POLICY) }
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Outlined.PrivacyTip, contentDescription = "Privacy Policy Icon")
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column {
+                        Text("Privacy Policy", fontWeight = FontWeight.Medium)
+                        Text(BuildConfig.PRIVACY_POLICY, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

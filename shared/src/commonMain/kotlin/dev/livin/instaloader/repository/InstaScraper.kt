@@ -152,13 +152,32 @@ object InstaScraper {
             }
         }
 
+        val authorName = extractAuthor(item)
+
         return InstaPost(
             shortcode = shortcode,
             caption = "",
             images = imageUrls.distinct(),
             video = videoUrl.orEmpty(),
-            mediaItems = mediaItems
+            mediaItems = mediaItems,
+            author = authorName
         )
+    }
+
+    private fun extractAuthor(
+        item: JsonObject
+    ): String {
+        return item["user"]
+            ?.asJsonObjectOrNull()
+            ?.get("username")
+            ?.asJsonPrimitiveOrNull()
+            ?.contentOrNull
+            ?: item["owner"]
+                ?.asJsonObjectOrNull()
+                ?.get("username")
+                ?.asJsonPrimitiveOrNull()
+                ?.contentOrNull
+            ?: ""
     }
 
     // ---------------------------------------------------------
@@ -856,12 +875,6 @@ object InstaScraper {
         url: String
     ): String {
         return url
-            .replace("_p640x640", "")
-            .replace("p640x640_", "")
-            .replace("_p320x320", "")
-            .replace("_s640x640", "")
-            .replace("_p1080x1080", "")
-            .replace("stp=c288.0.864.864a_", "stp=")
     }
 
     // ---------------------------------------------------------

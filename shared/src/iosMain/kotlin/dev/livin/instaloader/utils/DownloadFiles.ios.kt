@@ -103,3 +103,17 @@ actual fun getCurrentDateTimeString(): String {
     formatter.dateFormat = "yyyy_MM_dd HH_mm_ss"
     return formatter.stringFromDate(NSDate())
 }
+
+actual fun applyWatermarkToImage(
+    bytes: ByteArray,
+    profileId: String
+): ByteArray {
+    return bytes
+}
+
+actual fun applyWatermarkToVideo(
+    bytes: ByteArray,
+    profileId: String
+): ByteArray {
+    return bytes
+}

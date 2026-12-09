@@ -12,6 +12,16 @@ expect fun saveVideoToFile(
     fileName: String
 ): String
 
+expect fun applyWatermarkToImage(
+    bytes: ByteArray,
+    profileId: String
+): ByteArray
+
+expect fun applyWatermarkToVideo(
+    bytes: ByteArray,
+    profileId: String
+): ByteArray
+
 expect fun getCurrentDateTimeString(): String
 
 
@@ -51,7 +61,7 @@ fun saveTypedFiles(
     val savedPaths = mutableListOf<String>()
 
     files.forEach { (bytes, isVideo, index) ->
-        if (bytes != null) {
+        if (bytes != null && bytes.isNotEmpty()) {
             val fileName = "KMPI_${shortcode}_${index}"
 
             val path = if (isVideo) {

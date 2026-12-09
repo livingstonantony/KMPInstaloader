@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -19,6 +21,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,20 +33,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import dev.livin.instaloader.datastore.WatermarkPreferences
+import dev.livin.instaloader.model.InstaPost
 import dev.livin.instaloader.viewmodel.FileType
 import kmpinstaloader.composeapp.generated.resources.Res
 import kmpinstaloader.composeapp.generated.resources.download
+import kmpinstaloader.composeapp.generated.resources.ic_instagram
 import kmpinstaloader.composeapp.generated.resources.ic_video
 import org.jetbrains.compose.resources.painterResource
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PostDetails(
-    post: dev.livin.instaloader.model.InstaPost,
+    post: InstaPost,
     isDownloading: Boolean = false,
     isDownloadAllLoading: Boolean = false,
     downloadAll: (List<dev.livin.instaloader.model.InstaMediaItem>) -> Unit,
@@ -72,6 +79,18 @@ fun PostDetails(
         }
     }
 
+    val watermarkPreferences = remember { WatermarkPreferences() }
+    val isWatermarkEnabled = remember { watermarkPreferences.isWatermarkEnabled() }
+    val authorHandle = remember(post) {
+        if (post.author.isNotBlank()) {
+            if (post.author.startsWith("@")) post.author else "@${post.author}"
+        } else if (post.shortcode.isNotBlank()) {
+            "@${post.shortcode}"
+        } else {
+            ""
+        }
+    }
+
     val pagerState = rememberPagerState(pageCount = { mediaList.size })
     val currentMedia = mediaList.getOrNull(pagerState.currentPage)
 
@@ -89,15 +108,51 @@ fun PostDetails(
             ) { page ->
 
                 val media = mediaList.getOrNull(page)
-                AsyncImage(
-                    model = media?.thumbnailUrl ?: media?.url,
-                    contentDescription = null,
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(450.dp)
-                        .background(Color.LightGray),
-                    contentScale = ContentScale.Fit
-                )
+                        .background(Color.LightGray)
+                ) {
+                    AsyncImage(
+                        model = media?.thumbnailUrl ?: media?.url,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit
+                    )
+
+                    // 🔹 Watermark Overlay in Preview Image (bottom-right)
+                    if (isWatermarkEnabled && authorHandle.isNotBlank()) {
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(bottom = 12.dp, end = 12.dp),
+                            shape = CircleShape,
+                            color = Color.Black.copy(alpha = 0.65f),
+                            contentColor = Color.White
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(Res.drawable.ic_instagram),
+                                    contentDescription = "Instagram",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = authorHandle,
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             // 🔹 Caption overlay (bottom gradient)

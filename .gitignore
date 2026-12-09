@@ -17,3 +17,6 @@ captures
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
+/temp.txt
+/Screenshot 2026-10-06 at 7.53.44 PM.png
+/keystore.jks

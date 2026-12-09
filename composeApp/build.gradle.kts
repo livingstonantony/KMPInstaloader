@@ -3,7 +3,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
-val appVersion = "1.7.1"
+val appVersion = "1.9.1"
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -86,7 +86,7 @@ android {
         applicationId = "dev.livin.instaloader"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 8
+        versionCode = 9
         versionName = appVersion
     }
 
@@ -133,6 +133,7 @@ val contactEmail = localProperties.getProperty("contact.email") ?: "livingstonan
 val contactDiscord = localProperties.getProperty("contact.discord") ?: "https://discord.gg/2ebMfjnGn"
 val contactGithub = localProperties.getProperty("contact.github") ?: "https://github.com/livingstonantony/KMPInstaloader"
 val sponsors = localProperties.getProperty("contact.sponsors") ?: "https://github.com/sponsors/livingstonantony"
+val privacyPolicy = localProperties.getProperty("contact.privacypolicy") ?: "https://livingstonantony.github.io/KMPInstaloader/"
 
 val buildConfigDir = file("src/commonMain/kotlin/dev/livin/instaloader")
 if (!buildConfigDir.exists()) {
@@ -148,6 +149,7 @@ buildConfigFile.writeText("""
         const val GITHUB = "$contactGithub"
         const val VERSION = "$appVersion"
         const val SPONSORS = "$sponsors"
+        const val PRIVACY_POLICY = "$privacyPolicy"
     }
 """.trimIndent())
 
