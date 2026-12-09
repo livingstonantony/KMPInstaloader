@@ -12,8 +12,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -175,6 +179,22 @@ fun InstaLoaderScreen(
                     )
                 }
 
+                // Saved location scrolls with the post details.
+                uiState.lastSavedPath?.let { path ->
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+                                append("Saved Location: ")
+                            }
+                            append(path)
+                        },
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    )
+                }
+
                 // Single download status
                 if (uiState.isDownloadingFile) {
                     Text(
@@ -190,16 +210,6 @@ fun InstaLoaderScreen(
                         modifier = Modifier.padding(top = 16.dp)
                     )
                 }
-            }
-
-            // Keep the latest save location visible while the post content scrolls.
-            uiState.lastSavedPath?.let { path ->
-                Text(
-                    text = "Saved Location: $path",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp)
-                )
             }
         }
 
