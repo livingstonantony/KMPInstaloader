@@ -171,9 +171,9 @@ fun InstaLoaderScreen(
                                 )
                             )
                         },
-                        downloadFile = { file, type ->
+                        downloadFile = { file, type, index ->
                             viewModel.onIntent(
-                                InstaIntent.DownloadFile(url = file, type = type)
+                                InstaIntent.DownloadFile(url = file, type = type, index = index)
                             )
                         }
                     )
@@ -213,10 +213,10 @@ fun InstaLoaderScreen(
             }
         }
 
-       /* SnackbarHost(
+        SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter)
-        )*/
+        )
     }
 
 }

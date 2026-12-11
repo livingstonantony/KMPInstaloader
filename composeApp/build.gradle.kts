@@ -3,7 +3,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
-val appVersion = "1.9.1"
+val appVersion = "1.10.1"
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -86,7 +86,7 @@ android {
         applicationId = "dev.livin.instaloader"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 9
+        versionCode = 10
         versionName = appVersion
     }
 

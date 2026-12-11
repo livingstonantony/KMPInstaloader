@@ -14,6 +14,7 @@ import dev.livin.instaloader.utils.saveTypedFiles
 import dev.livin.instaloader.utils.saveVideoToFile
 import dev.livin.instaloader.utils.isValidInstagramUrl
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,7 +43,7 @@ sealed interface InstaIntent {
     ) : InstaIntent
 
     data class DownloadFile(
-        val url: String, val type: FileType
+        val url: String, val type: FileType, val index: Int = 1
     ) : InstaIntent
 
     data class DownloadMediaItems(
@@ -90,7 +91,7 @@ class InstaViewModel(
 
             is InstaIntent.FetchPost -> fetchPost(intent.url)
 
-            is InstaIntent.DownloadFile -> downloadFile(intent.url, intent.type)
+            is InstaIntent.DownloadFile -> downloadFile(intent.url, intent.type, intent.index)
 
             is InstaIntent.DownloadMediaItems -> downloadMediaItems(intent.items)
 
@@ -136,7 +137,7 @@ class InstaViewModel(
         }
 
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
 
             reduce {
                 it.copy(
@@ -178,7 +179,7 @@ class InstaViewModel(
     // Download single file, process watermark and save
 
     private fun downloadFile(
-        url: String, type: FileType
+        url: String, type: FileType, index: Int = 1
     ) {
 
         if (url.isBlank()) {
@@ -186,7 +187,7 @@ class InstaViewModel(
             return
         }
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             reduce {
                 it.copy(
                     isDownloadingFile = true
@@ -231,8 +232,8 @@ class InstaViewModel(
 
                 // File name
 
-                val fileName = shortcode?.takeIf { it.isNotBlank() }?.let { "KMPI_${it}_1" }
-                    ?: getCurrentDateTimeString()
+                val fileName = shortcode?.takeIf { it.isNotBlank() }?.let { "KMPI_${it}_$index" }
+                    ?: "${getCurrentDateTimeString()}_$index"
 
 
                 // Save file
@@ -253,10 +254,6 @@ class InstaViewModel(
                         lastSavedPath = savedPath
                     )
                 }
-
-                val typeLabel = if (type == FileType.Image) "Image" else "Video"
-
-                sendEffect("$typeLabel saved to: $savedPath")
 
             } catch (e: CancellationException) {
                 throw e
@@ -290,7 +287,7 @@ class InstaViewModel(
             return
         }
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
 
             reduce {
                 it.copy(
@@ -381,16 +378,6 @@ class InstaViewModel(
                     )
                 }
 
-                sendEffect(
-                    if (savedPaths.size == 1) {
-                        "File saved to: ${savedPaths.first()}"
-                    } else if (displayLocation != null) {
-                        "Saved ${savedPaths.size} files to: $displayLocation"
-                    } else {
-                        "Saved ${filesWithIndex.size} files successfully"
-                    }
-                )
-
             } catch (e: CancellationException) {
                 throw e
 
@@ -423,7 +410,7 @@ class InstaViewModel(
             return
         }
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
 
             reduce {
                 it.copy(
@@ -509,16 +496,6 @@ class InstaViewModel(
                         lastSavedPath = displayLocation
                     )
                 }
-
-                sendEffect(
-                    if (savedPaths.size == 1) {
-                        "File saved to: ${savedPaths.first()}"
-                    } else if (displayLocation != null) {
-                        "Saved ${savedPaths.size} files to: $displayLocation"
-                    } else {
-                        "Saved ${filesWithIndex.size} files successfully"
-                    }
-                )
 
             } catch (e: CancellationException) {
                 throw e

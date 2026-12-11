@@ -54,7 +54,7 @@ fun PostDetails(
     isDownloading: Boolean = false,
     isDownloadAllLoading: Boolean = false,
     downloadAll: (List<dev.livin.instaloader.model.InstaMediaItem>) -> Unit,
-    downloadFile: (String, FileType) -> Unit
+    downloadFile: (String, FileType, Int) -> Unit
 ) {
 
     val mediaList = remember(post) {
@@ -192,7 +192,7 @@ fun PostDetails(
                         onClick = {
                             currentMedia?.let { media ->
                                 val type = if (media.isVideo) FileType.Video else FileType.Image
-                                downloadFile(media.url, type)
+                                downloadFile(media.url, type, pagerState.currentPage + 1)
                             }
                         },
                         modifier = Modifier
@@ -299,7 +299,7 @@ fun PostDetailsPreviewImage() {
             isDownloading = false,
             isDownloadAllLoading = false,
             downloadAll = {},
-            downloadFile = { _, _ ->
+            downloadFile = { _, _, _ ->
 
             }
         )
@@ -324,7 +324,7 @@ fun PostDetailsPreviewView() {
             isDownloading = false,
             isDownloadAllLoading = false,
             downloadAll = {},
-            downloadFile = { _, _ ->
+            downloadFile = { _, _, _ ->
 
             }
         )
