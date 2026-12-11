@@ -186,7 +186,18 @@ fun InstaLoaderScreen(
                             withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
                                 append("Saved Location: ")
                             }
-                            append(path)
+                            if (path.contains("Pictures", ignoreCase = true)) {
+                                val index = path.indexOf("Pictures", ignoreCase = true)
+                                val prefix = path.substring(0, index).trimEnd('/')
+                                if (prefix.isNotEmpty()) {
+                                    append(prefix)
+                                }
+                                append("/Pictures/")
+                                val remainder = path.substring(index + "Pictures".length).trimStart('/')
+                                append(remainder)
+                            } else {
+                                append(path)
+                            }
                         },
                         textAlign = TextAlign.Center,
                         modifier = Modifier
