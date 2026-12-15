@@ -18,6 +18,8 @@ import android.os.Build
 import android.provider.MediaStore
 import android.net.Uri
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 lateinit var appContext: Context
 
@@ -41,7 +43,14 @@ private fun deleteExistingMediaStoreFile(
     }
 }
 
-actual fun saveImageToFile(
+actual suspend fun saveImageToFile(
+    bytes: ByteArray,
+    fileName: String
+): String = withContext(Dispatchers.IO) {
+    saveImageToFileBlocking(bytes, fileName)
+}
+
+private fun saveImageToFileBlocking(
     bytes: ByteArray,
     fileName: String
 ): String {
@@ -94,7 +103,14 @@ actual fun getCurrentDateTimeString(): String {
     return sdf.format(Date())
 }
 
-actual fun saveVideoToFile(
+actual suspend fun saveVideoToFile(
+    bytes: ByteArray,
+    fileName: String
+): String = withContext(Dispatchers.IO) {
+    saveVideoToFileBlocking(bytes, fileName)
+}
+
+private fun saveVideoToFileBlocking(
     bytes: ByteArray,
     fileName: String
 ): String {
@@ -140,7 +156,14 @@ actual fun saveVideoToFile(
     throw Exception("Failed to save video")
 }
 
-actual fun applyWatermarkToImage(
+actual suspend fun applyWatermarkToImage(
+    bytes: ByteArray,
+    profileId: String
+): ByteArray = withContext(Dispatchers.Default) {
+    applyWatermarkToImageBlocking(bytes, profileId)
+}
+
+private fun applyWatermarkToImageBlocking(
     bytes: ByteArray,
     profileId: String
 ): ByteArray {
@@ -214,7 +237,7 @@ actual fun applyWatermarkToImage(
     }.getOrDefault(bytes)
 }
 
-actual fun applyWatermarkToVideo(
+actual suspend fun applyWatermarkToVideo(
     bytes: ByteArray,
     profileId: String
 ): ByteArray {

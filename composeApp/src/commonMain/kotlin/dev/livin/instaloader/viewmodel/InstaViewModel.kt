@@ -14,7 +14,6 @@ import dev.livin.instaloader.utils.saveTypedFiles
 import dev.livin.instaloader.utils.saveVideoToFile
 import dev.livin.instaloader.utils.isValidInstagramUrl
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -137,7 +136,7 @@ class InstaViewModel(
         }
 
 
-        viewModelScope.launch(Dispatchers.Default) {
+        viewModelScope.launch {
 
             reduce {
                 it.copy(
@@ -187,7 +186,7 @@ class InstaViewModel(
             return
         }
 
-        viewModelScope.launch(Dispatchers.Default) {
+        viewModelScope.launch {
             reduce {
                 it.copy(
                     isDownloadingFile = true
@@ -287,7 +286,7 @@ class InstaViewModel(
             return
         }
 
-        viewModelScope.launch(Dispatchers.Default) {
+        viewModelScope.launch {
 
             reduce {
                 it.copy(
@@ -410,63 +409,39 @@ class InstaViewModel(
             return
         }
 
-        viewModelScope.launch(Dispatchers.Default) {
-
+        viewModelScope.launch {
             reduce {
-                it.copy(
-                    isDownloadingFiles = true
-                )
+                it.copy(isDownloadingFiles = true)
             }
 
             try {
-
                 val files = repository.downloadFiles(urls)
 
-                val post = _uiState.value.post ?: throw IllegalStateException(
-                    "Post details are not available"
-                )
-
+                val post = _uiState.value.post ?: throw IllegalStateException("Post details are not available")
                 val shortcode = post.shortcode
-
                 val author = post.author.ifBlank { shortcode }
-
-
                 val watermarkEnabled =
                     watermarkPreferences.isWatermarkEnabled() && author.isNotBlank()
-
 
                 val filesWithIndex = urls.mapIndexedNotNull { index, url ->
 
                     val rawBytes = files.getOrNull(index)
-
                     if (rawBytes == null || rawBytes.isEmpty()) {
                         return@mapIndexedNotNull null
                     }
 
                     val type = detectFileType(url)
 
-
                     val processedBytes = if (watermarkEnabled) {
-
                         when (type) {
-
-                            FileType.Video -> applyWatermarkToVideo(
-                                rawBytes, author
-                            )
-
-                            FileType.Image -> applyWatermarkToImage(
-                                rawBytes, author
-                            )
+                            FileType.Video -> applyWatermarkToVideo(rawBytes, author)
+                            FileType.Image -> applyWatermarkToImage(rawBytes, author)
                         }
-
                     } else {
                         rawBytes
                     }
 
-
-                    Triple(
-                        processedBytes, type == FileType.Video, index + 1
-                    )
+                    Triple(processedBytes, type == FileType.Video, index + 1)
                 }
 
 
@@ -486,28 +461,20 @@ class InstaViewModel(
                 } else if (savedPaths.isNotEmpty()) {
                     val firstPath = savedPaths.first()
                     val parentDir = if (firstPath.contains('/')) firstPath.substringBeforeLast('/') else ""
-                    if (parentDir.isNotBlank()) parentDir else savedPaths.joinToString("\n")
+                    parentDir.ifBlank { savedPaths.joinToString("\n") }
                 } else {
                     null
                 }
 
                 reduce {
-                    it.copy(
-                        lastSavedPath = displayLocation
-                    )
+                    it.copy(lastSavedPath = displayLocation)
                 }
 
             } catch (e: CancellationException) {
                 throw e
-
             } catch (e: Exception) {
-
-                sendEffect(
-                    e.message ?: "Failed to download files"
-                )
-
+                sendEffect(e.message ?: "Failed to download files")
             } finally {
-
                 reduce {
                     it.copy(
                         isDownloadingFiles = false

@@ -13,9 +13,11 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import io.ktor.http.parameters
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -54,7 +56,7 @@ object InstaScraper {
 
     suspend fun fetchPostData(
         shortcodeUrl: String
-    ): InstaPost {
+    ): InstaPost = withContext(Dispatchers.Default) {
 
         val shortcode = shortcodeUrl
             .getInstagramShortCode()
@@ -154,7 +156,7 @@ object InstaScraper {
 
         val authorName = extractAuthor(item)
 
-        return InstaPost(
+        InstaPost(
             shortcode = shortcode,
             caption = "",
             images = imageUrls.distinct(),
