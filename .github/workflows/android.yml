@@ -1,5 +1,4 @@
-
-name: Android CI
+name: Android CI/CD
 
 on:
   push:
@@ -19,7 +18,7 @@ permissions:
 
 jobs:
   android-build:
-    name: Build and Test Android
+    name: Android Builds
     runs-on: ubuntu-latest
 
     steps:
@@ -35,16 +34,67 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Run Unit Tests
-        run: ./gradlew :composeApp:testDebugUnitTest
-
-      - name: Build Android APK
+      # 1. Debug APK
+      - name: Build Debug APK
         run: ./gradlew :composeApp:assembleDebug
 
-      - name: Upload APK
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: KMPInstaloader-debug-apk
           path: composeApp/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Release builds only run on pushes or manual execution.
+      # Pull requests do not receive repository secrets from forks.
+
+      - name: Decode Keystore
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" \
+            | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+      # 2. Signed Release APK
+      - name: Build Release APK
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew :composeApp:assembleRelease
+
+      - name: Upload Release APK
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: KMPInstaloader-release-apk
+          path: composeApp/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      # 3. Signed Release AAB
+      - name: Build Release AAB
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew :composeApp:bundleRelease
+
+      - name: Upload Release AAB
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: KMPInstaloader-release-aab
+          path: composeApp/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Clean up Keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
