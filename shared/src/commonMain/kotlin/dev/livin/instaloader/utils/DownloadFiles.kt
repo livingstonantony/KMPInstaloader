@@ -2,6 +2,9 @@ package dev.livin.instaloader.utils
 
 // commonMain
 
+import dev.livin.instaloader.ioDispatcher
+import kotlinx.coroutines.withContext
+
 expect suspend fun saveImageToFile(
     bytes: ByteArray,
     fileName: String
@@ -25,7 +28,7 @@ expect suspend fun applyWatermarkToVideo(
 expect fun getCurrentDateTimeString(): String
 
 
-suspend fun saveVideosToFile(files: List<ByteArray?>): List<String> {
+suspend fun saveVideosToFile(files: List<ByteArray?>): List<String> = withContext(ioDispatcher) {
     val savedPaths = mutableListOf<String>()
     val baseName = getCurrentDateTimeString() // SAME format, single call
     files.forEachIndexed { index, bytes ->
@@ -35,10 +38,10 @@ suspend fun saveVideosToFile(files: List<ByteArray?>): List<String> {
             savedPaths.add(path)
         }
     }
-    return savedPaths
+    savedPaths
 }
 
-suspend fun saveImagesToFiles(files: List<ByteArray?>): List<String> {
+suspend fun saveImagesToFiles(files: List<ByteArray?>): List<String> = withContext(ioDispatcher) {
     val savedPaths = mutableListOf<String>()
     val baseName = getCurrentDateTimeString() // SAME format, single call
 
@@ -50,14 +53,14 @@ suspend fun saveImagesToFiles(files: List<ByteArray?>): List<String> {
         }
     }
 
-    return savedPaths
+    savedPaths
 }
 
 
 suspend fun saveTypedFiles(
     files: List<Triple<ByteArray?, Boolean, Int>>,
     shortcode: String
-): List<String> {
+): List<String> = withContext(ioDispatcher) {
     val savedPaths = mutableListOf<String>()
 
     files.forEach { (bytes, isVideo, index) ->
@@ -74,6 +77,5 @@ suspend fun saveTypedFiles(
         }
     }
 
-    return savedPaths
+    savedPaths
 }
-

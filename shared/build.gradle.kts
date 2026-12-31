@@ -63,6 +63,7 @@ kotlin {
 
         jvmMain.dependencies {
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.imageio.webp)
         }
 
         iosMain.dependencies {

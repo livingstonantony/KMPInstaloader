@@ -1,5 +1,6 @@
 package dev.livin.instaloader.repository
 
+import dev.livin.instaloader.ioDispatcher
 import dev.livin.instaloader.model.InstaMediaItem
 import dev.livin.instaloader.model.InstaPost
 import dev.livin.instaloader.network.createHttpClient
@@ -13,7 +14,6 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import io.ktor.http.parameters
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -56,7 +56,7 @@ object InstaScraper {
 
     suspend fun fetchPostData(
         shortcodeUrl: String
-    ): InstaPost = withContext(Dispatchers.Default) {
+    ): InstaPost = withContext(ioDispatcher) {
 
         val shortcode = shortcodeUrl
             .getInstagramShortCode()
@@ -169,17 +169,29 @@ object InstaScraper {
     private fun extractAuthor(
         item: JsonObject
     ): String {
-        return item["user"]
+        val userObj = item["user"]?.asJsonObjectOrNull() ?: item["owner"]?.asJsonObjectOrNull()
+        val usernameFromObj = userObj?.get("username")?.asJsonPrimitiveOrNull()?.contentOrNull
+        if (!usernameFromObj.isNullOrBlank()) return usernameFromObj
+
+        val directUsername = item["username"]?.asJsonPrimitiveOrNull()?.contentOrNull
+            ?: item["user_name"]?.asJsonPrimitiveOrNull()?.contentOrNull
+            ?: item["owner_username"]?.asJsonPrimitiveOrNull()?.contentOrNull
+        if (!directUsername.isNullOrBlank()) return directUsername
+
+        val userPrimitive = item["user"]?.asJsonPrimitiveOrNull()?.contentOrNull
+            ?: item["owner"]?.asJsonPrimitiveOrNull()?.contentOrNull
+        if (!userPrimitive.isNullOrBlank() && !userPrimitive.startsWith("{")) return userPrimitive
+
+        val captionUser = item["caption"]
+            ?.asJsonObjectOrNull()
+            ?.get("user")
             ?.asJsonObjectOrNull()
             ?.get("username")
             ?.asJsonPrimitiveOrNull()
             ?.contentOrNull
-            ?: item["owner"]
-                ?.asJsonObjectOrNull()
-                ?.get("username")
-                ?.asJsonPrimitiveOrNull()
-                ?.contentOrNull
-            ?: ""
+        if (!captionUser.isNullOrBlank()) return captionUser
+
+        return ""
     }
 
     // ---------------------------------------------------------
@@ -971,7 +983,7 @@ object InstaScraper {
 
     suspend fun downloadFile(
         url: String
-    ): ByteArray {
+    ): ByteArray = withContext(ioDispatcher) {
 
         val response = client.get(url) {
 
@@ -983,7 +995,7 @@ object InstaScraper {
             "Failed to download file: ${response.status}"
         }
 
-        return response.body()
+        response.body()
     }
 
     // ---------------------------------------------------------
@@ -992,7 +1004,7 @@ object InstaScraper {
 
     suspend fun downloadFiles(
         urls: List<String>
-    ): List<ByteArray?> = coroutineScope {
+    ): List<ByteArray?> = withContext(ioDispatcher) {
 
         urls.map { url ->
 
