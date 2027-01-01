@@ -1,11 +1,13 @@
 package dev.livin.instaloader.repository
 
+import dev.livin.instaloader.ioDispatcher
 import dev.livin.instaloader.model.InstaMediaItem
 import dev.livin.instaloader.model.InstaPost
 import dev.livin.instaloader.network.createHttpClient
 import dev.livin.instaloader.utils.getInstagramShortCode
 import io.ktor.client.call.body
 import io.ktor.client.plugins.cookies.cookies
+import io.ktor.client.plugins.onDownload
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -16,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -54,7 +57,7 @@ object InstaScraper {
 
     suspend fun fetchPostData(
         shortcodeUrl: String
-    ): InstaPost {
+    ): InstaPost = withContext(ioDispatcher) {
 
         val shortcode = shortcodeUrl
             .getInstagramShortCode()
@@ -154,7 +157,7 @@ object InstaScraper {
 
         val authorName = extractAuthor(item)
 
-        return InstaPost(
+        InstaPost(
             shortcode = shortcode,
             caption = "",
             images = imageUrls.distinct(),
@@ -167,17 +170,29 @@ object InstaScraper {
     private fun extractAuthor(
         item: JsonObject
     ): String {
-        return item["user"]
+        val userObj = item["user"]?.asJsonObjectOrNull() ?: item["owner"]?.asJsonObjectOrNull()
+        val usernameFromObj = userObj?.get("username")?.asJsonPrimitiveOrNull()?.contentOrNull
+        if (!usernameFromObj.isNullOrBlank()) return usernameFromObj
+
+        val directUsername = item["username"]?.asJsonPrimitiveOrNull()?.contentOrNull
+            ?: item["user_name"]?.asJsonPrimitiveOrNull()?.contentOrNull
+            ?: item["owner_username"]?.asJsonPrimitiveOrNull()?.contentOrNull
+        if (!directUsername.isNullOrBlank()) return directUsername
+
+        val userPrimitive = item["user"]?.asJsonPrimitiveOrNull()?.contentOrNull
+            ?: item["owner"]?.asJsonPrimitiveOrNull()?.contentOrNull
+        if (!userPrimitive.isNullOrBlank() && !userPrimitive.startsWith("{")) return userPrimitive
+
+        val captionUser = item["caption"]
+            ?.asJsonObjectOrNull()
+            ?.get("user")
             ?.asJsonObjectOrNull()
             ?.get("username")
             ?.asJsonPrimitiveOrNull()
             ?.contentOrNull
-            ?: item["owner"]
-                ?.asJsonObjectOrNull()
-                ?.get("username")
-                ?.asJsonPrimitiveOrNull()
-                ?.contentOrNull
-            ?: ""
+        if (!captionUser.isNullOrBlank()) return captionUser
+
+        return ""
     }
 
     // ---------------------------------------------------------
@@ -968,20 +983,24 @@ object InstaScraper {
     // ---------------------------------------------------------
 
     suspend fun downloadFile(
-        url: String
-    ): ByteArray {
+        url: String,
+        onProgress: (bytesDownloaded: Long, contentLength: Long?) -> Unit = { _, _ -> }
+    ): ByteArray = withContext(ioDispatcher) {
 
         val response = client.get(url) {
 
             header("User-Agent", USER_AGENT)
             header("Referer", "$INSTAGRAM_BASE_URL/")
+            onDownload { bytesSentTotal, contentLength ->
+                onProgress(bytesSentTotal, contentLength)
+            }
         }
 
         require(response.status.isSuccess()) {
             "Failed to download file: ${response.status}"
         }
 
-        return response.body()
+        response.body()
     }
 
     // ---------------------------------------------------------
@@ -989,16 +1008,19 @@ object InstaScraper {
     // ---------------------------------------------------------
 
     suspend fun downloadFiles(
-        urls: List<String>
-    ): List<ByteArray?> = coroutineScope {
+        urls: List<String>,
+        onItemProgress: (index: Int, bytesDownloaded: Long, contentLength: Long?) -> Unit = { _, _, _ -> }
+    ): List<ByteArray?> = withContext(ioDispatcher) {
 
-        urls.map { url ->
+        urls.mapIndexed { index, url ->
 
             async {
 
                 try {
 
-                    downloadFile(url)
+                    downloadFile(url) { bytes, total ->
+                        onItemProgress(index, bytes, total)
+                    }
 
                 } catch (e: CancellationException) {
 

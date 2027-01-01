@@ -24,7 +24,7 @@ class CustomExtensionsTest {
     fun getInstagramShortCode_returns_null_for_invalid_input() {
         val invalidInputs = listOf(
             "https://www.google.com",
-            "short", // too short (regex says 5+)
+            "sh", // too short (regex requires 5+ chars)
             "invalid url with spaces"
         )
 

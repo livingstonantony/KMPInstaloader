@@ -2,22 +2,25 @@ package dev.livin.instaloader.utils
 
 // commonMain
 
-expect fun saveImageToFile(
+import dev.livin.instaloader.ioDispatcher
+import kotlinx.coroutines.withContext
+
+expect suspend fun saveImageToFile(
     bytes: ByteArray,
     fileName: String
 ): String
 
-expect fun saveVideoToFile(
+expect suspend fun saveVideoToFile(
     bytes: ByteArray,
     fileName: String
 ): String
 
-expect fun applyWatermarkToImage(
+expect suspend fun applyWatermarkToImage(
     bytes: ByteArray,
     profileId: String
 ): ByteArray
 
-expect fun applyWatermarkToVideo(
+expect suspend fun applyWatermarkToVideo(
     bytes: ByteArray,
     profileId: String
 ): ByteArray
@@ -25,7 +28,7 @@ expect fun applyWatermarkToVideo(
 expect fun getCurrentDateTimeString(): String
 
 
-fun saveVideosToFile(files: List<ByteArray?>): List<String> {
+suspend fun saveVideosToFile(files: List<ByteArray?>): List<String> = withContext(ioDispatcher) {
     val savedPaths = mutableListOf<String>()
     val baseName = getCurrentDateTimeString() // SAME format, single call
     files.forEachIndexed { index, bytes ->
@@ -35,10 +38,10 @@ fun saveVideosToFile(files: List<ByteArray?>): List<String> {
             savedPaths.add(path)
         }
     }
-    return savedPaths
+    savedPaths
 }
 
-fun saveImagesToFiles(files: List<ByteArray?>): List<String> {
+suspend fun saveImagesToFiles(files: List<ByteArray?>): List<String> = withContext(ioDispatcher) {
     val savedPaths = mutableListOf<String>()
     val baseName = getCurrentDateTimeString() // SAME format, single call
 
@@ -50,14 +53,14 @@ fun saveImagesToFiles(files: List<ByteArray?>): List<String> {
         }
     }
 
-    return savedPaths
+    savedPaths
 }
 
 
-fun saveTypedFiles(
+suspend fun saveTypedFiles(
     files: List<Triple<ByteArray?, Boolean, Int>>,
     shortcode: String
-): List<String> {
+): List<String> = withContext(ioDispatcher) {
     val savedPaths = mutableListOf<String>()
 
     files.forEach { (bytes, isVideo, index) ->
@@ -74,6 +77,5 @@ fun saveTypedFiles(
         }
     }
 
-    return savedPaths
+    savedPaths
 }
-

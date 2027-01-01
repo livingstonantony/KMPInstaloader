@@ -14,6 +14,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.imageio.ImageIO
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 actual fun getCurrentDateTimeString(): String {
     val sdf = SimpleDateFormat("yyyy_MM_dd HH_mm_ss", Locale.getDefault())
@@ -51,7 +53,14 @@ private fun removeExistingFiles(dir: File, fileName: String) {
  *
  * Returns absolute file path
  */
-actual fun saveImageToFile(
+actual suspend fun saveImageToFile(
+    bytes: ByteArray,
+    fileName: String
+): String = withContext(Dispatchers.IO) {
+    saveImageToFileBlocking(bytes, fileName)
+}
+
+private fun saveImageToFileBlocking(
     bytes: ByteArray,
     fileName: String
 ): String {
@@ -76,7 +85,14 @@ actual fun saveImageToFile(
  *
  * Returns absolute file path
  */
-actual fun saveVideoToFile(
+actual suspend fun saveVideoToFile(
+    bytes: ByteArray,
+    fileName: String
+): String = withContext(Dispatchers.IO) {
+    saveVideoToFileBlocking(bytes, fileName)
+}
+
+private fun saveVideoToFileBlocking(
     bytes: ByteArray,
     fileName: String
 ): String {
@@ -92,7 +108,14 @@ actual fun saveVideoToFile(
     return file.absolutePath
 }
 
-actual fun applyWatermarkToImage(
+actual suspend fun applyWatermarkToImage(
+    bytes: ByteArray,
+    profileId: String
+): ByteArray = withContext(Dispatchers.Default) {
+    applyWatermarkToImageBlocking(bytes, profileId)
+}
+
+private fun applyWatermarkToImageBlocking(
     bytes: ByteArray,
     profileId: String
 ): ByteArray {
@@ -155,7 +178,7 @@ actual fun applyWatermarkToImage(
     }.getOrDefault(bytes)
 }
 
-actual fun applyWatermarkToVideo(
+actual suspend fun applyWatermarkToVideo(
     bytes: ByteArray,
     profileId: String
 ): ByteArray {

@@ -12,13 +12,17 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 import platform.Photos.PHAssetChangeRequest
 import platform.Photos.PHPhotoLibrary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 @OptIn(ExperimentalForeignApi::class)
-actual fun saveImageToFile(
+actual suspend fun saveImageToFile(
     bytes: ByteArray,
     fileName: String
-): String {
-
+): String = withContext(Dispatchers.Default) {
     val data = bytes.toNSData()
 
     val dir = NSSearchPathForDirectoriesInDomains(
@@ -30,39 +34,36 @@ actual fun saveImageToFile(
     val extension = bytes.detectImageExtension()
     val path = "$dir/$fileName.$extension"
 
-    // Save temporarily
-    NSFileManager.defaultManager.createFileAtPath(
+    check(NSFileManager.defaultManager.createFileAtPath(
         path,
         data,
         null
-    )
+    )) { "Failed to write image file: $path" }
 
-    // Save to Photos
-    PHPhotoLibrary.sharedPhotoLibrary().performChanges({
-        PHAssetChangeRequest.creationRequestForAssetFromImageAtFileURL(
-            NSURL.fileURLWithPath(path)
-        )
-    }, completionHandler = { success, error ->
-
-        if (success) {
-            println("Image saved to Photos: $fileName")
-        } else {
-            println(
-                "Failed to save image: ${error?.localizedDescription}"
+    suspendCancellableCoroutine { continuation ->
+        PHPhotoLibrary.sharedPhotoLibrary().performChanges({
+            PHAssetChangeRequest.creationRequestForAssetFromImageAtFileURL(
+                NSURL.fileURLWithPath(path)
             )
-        }
-    })
-
-    return path
+        }, completionHandler = { success, error ->
+            if (success) {
+                continuation.resume(path)
+            } else {
+                continuation.resumeWithException(
+                    IllegalStateException(
+                        error?.localizedDescription ?: "Failed to save image to Photos"
+                    )
+                )
+            }
+        })
+    }
 }
 
-
 @OptIn(ExperimentalForeignApi::class)
-actual fun saveVideoToFile(
+actual suspend fun saveVideoToFile(
     bytes: ByteArray,
     fileName: String
-): String {
-
+): String = withContext(Dispatchers.Default) {
     val data = bytes.toNSData()
 
     val dir = NSSearchPathForDirectoriesInDomains(
@@ -73,45 +74,46 @@ actual fun saveVideoToFile(
 
     val path = "$dir/$fileName.mp4"
 
-    // Save temporarily
-    NSFileManager.defaultManager.createFileAtPath(
+    check(NSFileManager.defaultManager.createFileAtPath(
         path,
         data,
         null
-    )
+    )) { "Failed to write video file: $path" }
 
-    // Save to Photos
-    PHPhotoLibrary.sharedPhotoLibrary().performChanges({
-        PHAssetChangeRequest.creationRequestForAssetFromVideoAtFileURL(
-            NSURL.fileURLWithPath(path)
-        )
-    }, completionHandler = { success, error ->
-
-        if (success) {
-            println("Video saved to Photos: $fileName")
-        } else {
-            println(
-                "Failed to save video: ${error?.localizedDescription}"
+    suspendCancellableCoroutine { continuation ->
+        PHPhotoLibrary.sharedPhotoLibrary().performChanges({
+            PHAssetChangeRequest.creationRequestForAssetFromVideoAtFileURL(
+                NSURL.fileURLWithPath(path)
             )
-        }
-    })
-
-    return path
+        }, completionHandler = { success, error ->
+            if (success) {
+                continuation.resume(path)
+            } else {
+                continuation.resumeWithException(
+                    IllegalStateException(
+                        error?.localizedDescription ?: "Failed to save video to Photos"
+                    )
+                )
+            }
+        })
+    }
 }
+
+
 actual fun getCurrentDateTimeString(): String {
     val formatter = NSDateFormatter()
     formatter.dateFormat = "yyyy_MM_dd HH_mm_ss"
     return formatter.stringFromDate(NSDate())
 }
 
-actual fun applyWatermarkToImage(
+actual suspend fun applyWatermarkToImage(
     bytes: ByteArray,
     profileId: String
 ): ByteArray {
     return bytes
 }
 
-actual fun applyWatermarkToVideo(
+actual suspend fun applyWatermarkToVideo(
     bytes: ByteArray,
     profileId: String
 ): ByteArray {
