@@ -1,0 +1,55 @@
+name: CLI Build & Release
+
+on:
+  push:
+    branches:
+      - master
+      - dev
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - master
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-cli:
+    name: Build & Package CLI
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build CLI Shadow Jar
+        run: ./gradlew :cli:shadowJar
+
+      - name: Upload CLI Jar Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kmpinstaloader-cli-jar
+          path: cli/build/libs/kmpinstaloader.jar
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Create GitHub Release Asset
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: cli/build/libs/kmpinstaloader.jar
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
